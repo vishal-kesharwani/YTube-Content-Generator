@@ -1,19 +1,24 @@
-import { Request, Response, NextFunction } from "express";
+import { Response, NextFunction } from "express";
 import { PrismaClient } from "@prisma/client";
 import { scriptInputSchema } from "../utils/validateInput";
 import { logger } from "../config/logger";
 import { generateScriptContent } from "../services/scriptService";
+import { AuthRequest } from "../middlewares/auth.middleware"; // import your AuthRequest type
 
 const prisma = new PrismaClient();
 
-export const createScript = async (req: Request, res: Response, next: NextFunction) => {
+export const createScript = async (
+  req: AuthRequest,
+  res: Response,
+  next: NextFunction
+) => {
   try {
     const parsed = scriptInputSchema.parse(req.body);
 
     // Generate script content using GPT
     const output = await generateScriptContent(parsed);
 
-    // Save to database
+    // Save to database using actual authenticated userId
     const script = await prisma.script.create({
       data: {
         idea: parsed.idea,
@@ -21,7 +26,7 @@ export const createScript = async (req: Request, res: Response, next: NextFuncti
         tone: parsed.tone,
         duration: parsed.duration,
         output,
-        userId: 1, // temporary until auth is added
+        userId: req.userId!, // <-- use userId from auth middleware
       },
     });
 
@@ -32,9 +37,13 @@ export const createScript = async (req: Request, res: Response, next: NextFuncti
   }
 };
 
-export const getUserScripts = async (req: Request, res: Response, next: NextFunction) => {
+export const getUserScripts = async (
+  req: AuthRequest,
+  res: Response,
+  next: NextFunction
+) => {
   try {
-    const userId = 1; // Temporary, replace with req.user.id when auth is added
+    const userId = req.userId!; // <-- use authenticated userId
 
     const scripts = await prisma.script.findMany({
       where: { userId },
@@ -47,15 +56,16 @@ export const getUserScripts = async (req: Request, res: Response, next: NextFunc
   }
 };
 
-export const updateScript = async (req: Request, res: Response, next: NextFunction) => {
+export const updateScript = async (
+  req: AuthRequest,
+  res: Response,
+  next: NextFunction
+) => {
   try {
     const { scriptId } = req.params;
-    const parsed = scriptInputSchema.partial().parse(req.body); 
-    // partial() allows updating only some fields
+    const parsed = scriptInputSchema.partial().parse(req.body);
+    const userId = req.userId!;
 
-    const userId = 1; // Temporary, replace with req.user.id when auth is added
-
-    // Update script input
     const script = await prisma.script.updateMany({
       where: {
         id: Number(scriptId),
@@ -68,19 +78,27 @@ export const updateScript = async (req: Request, res: Response, next: NextFuncti
     });
 
     if (script.count === 0) {
-      return res.status(404).json({ success: false, message: "Script not found" });
+      return res
+        .status(404)
+        .json({ success: false, message: "Script not found" });
     }
 
-    res.status(200).json({ success: true, message: "Script updated successfully" });
+    res
+      .status(200)
+      .json({ success: true, message: "Script updated successfully" });
   } catch (err) {
     next(err);
   }
 };
 
-export const deleteScript = async (req: Request, res: Response, next: NextFunction) => {
+export const deleteScript = async (
+  req: AuthRequest,
+  res: Response,
+  next: NextFunction
+) => {
   try {
     const { scriptId } = req.params;
-    const userId = 1; // Temporary, replace with req.user.id when auth is added
+    const userId = req.userId!;
 
     const deleted = await prisma.script.deleteMany({
       where: {
@@ -90,12 +108,15 @@ export const deleteScript = async (req: Request, res: Response, next: NextFuncti
     });
 
     if (deleted.count === 0) {
-      return res.status(404).json({ success: false, message: "Script not found" });
+      return res
+        .status(404)
+        .json({ success: false, message: "Script not found" });
     }
 
-    res.status(200).json({ success: true, message: "Script deleted successfully" });
+    res
+      .status(200)
+      .json({ success: true, message: "Script deleted successfully" });
   } catch (err) {
     next(err);
   }
 };
-

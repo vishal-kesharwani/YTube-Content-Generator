@@ -8,11 +8,15 @@ datasource db {
 }
 
 model User {
-  id        Int       @id @default(autoincrement())
-  email     String    @unique
-  password  String
-  scripts   Script[]
-  createdAt DateTime  @default(now())
+  id               Int       @id @default(autoincrement())
+  email            String    @unique
+  password         String
+  scripts          Script[]
+  createdAt        DateTime  @default(now())
+
+  // new fields for refresh token rotation
+  hashedRefreshToken String?   // store SHA-256 hash of the current refresh token
+  refreshTokenExpiry DateTime?
 }
 
 model Script {
